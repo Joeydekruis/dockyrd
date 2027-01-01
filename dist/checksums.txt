@@ -1,0 +1,4 @@
+07998495505350e05e059cd3cd8bec6abb9da5871a213a4b4cd20e7cfdd8408e  dockyard_0.7.23_linux_amd64.tar.gz
+be2f2d7a68296501762ebc3fe299fdec380a36aeac6776d9f005bca273079eee  dockyard_0.7.23_linux_arm64.tar.gz
+97b2959664cd5bf781b50305a0b5a6c908ad7792ce5a9d26b148a7752e0e0846  dockyrd_0.7.23_linux_amd64.tar.gz
+fb4579f40380d82bba51d1449c0118c22c28c7e0ffec85751fdd4e9e41d94532  dockyrd_0.7.23_linux_arm64.tar.gz
