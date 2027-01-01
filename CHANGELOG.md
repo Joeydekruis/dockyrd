@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.25] - 2027-01-01
+
+_Finished: 2027-01-01_
+
 ### Added
 
 - **Doctor — Edge ACME / TLS health** — new `edge.acme` check probes the live edge: HTTP-01 on `:80` must answer without an HTTPS redirect, and `:443` must hold a certificate for the panel host, wildcard probe host, and every running domain. Catches the "new apps get `ERR_SSL_PROTOCOL_ERROR` while existing domains keep working" state in the panel before a browser does; FAIL names the blocked hosts and points at Repair edge + update (`internal/securitychecks/checks.go`)
