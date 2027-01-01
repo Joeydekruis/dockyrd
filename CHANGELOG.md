@@ -16,6 +16,7 @@ _Finished: 2027-01-01_
 
 ### Fixed
 
+- **Railpack installer hook** — `scripts/ensure-railpack.sh` passed the target directory only via `RAILPACK_BIN_DIR`, but the upstream installer reads `--bin-dir`; a set `RAILPACK_BIN_DIR` skips its internal `BIN_DIR` default, so fresh installs without railpack crashed with `BIN_DIR: unbound variable`. The flag is now passed explicitly (`scripts/ensure-railpack.sh`)
 - **WAF events retention test** — `TestInsertAndPurge` kept the fixture's frozen `2026-11-25` timestamp, so the "fresh" hit aged past the 7-day purge window and the test failed from 2027-01-01; the retained row now uses test time (`internal/security/events/parse_test.go`)
 
 ## [0.7.23] - 2027-01-01

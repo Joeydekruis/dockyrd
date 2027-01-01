@@ -27,9 +27,10 @@ elif [ -n "${dockyrd_BIN_DEST:-}" ]; then
 	bin_dir=$(dirname "$dockyrd_BIN_DEST")
 fi
 
-export RAILPACK_BIN_DIR="$bin_dir"
 log "Installing Railpack CLI to ${bin_dir}…"
-curl -fsSL https://railpack.com/install.sh | sh -s -- -y
+# The upstream installer only reads --bin-dir. Leaving RAILPACK_BIN_DIR set
+# skips its BIN_DIR default and crashes with "BIN_DIR: unbound variable".
+curl -fsSL https://railpack.com/install.sh | sh -s -- -y -b "$bin_dir"
 if ! command -v railpack >/dev/null 2>&1; then
 	if [ -x "${bin_dir}/railpack" ]; then
 		log "✓ Railpack CLI installed to ${bin_dir}/railpack"
