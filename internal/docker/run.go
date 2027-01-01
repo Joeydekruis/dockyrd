@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/image"
+	"github.com/docker/docker/pkg/stdcopy"
 	"github.com/docker/go-connections/nat"
 )
 
@@ -174,6 +176,10 @@ func (c *Client) WaitAppHealthy(ctx context.Context, containerID string, port in
 	}
 	deadline := time.Now().Add(left)
 	client := &http.Client{Timeout: 5 * time.Second}
+	// Remember the last probe outcome so a timeout says what the app answered.
+	var lastStatus int
+	var lastErr error
+	noIP := false
 	for time.Now().Before(deadline) {
 		select {
 		case <-ctx.Done():
@@ -186,24 +192,42 @@ func (c *Client) WaitAppHealthy(ctx context.Context, containerID string, port in
 		}
 		ip := containerIP(inspect)
 		if ip == "" {
+			noIP = true
 			time.Sleep(2 * time.Second)
 			continue
 		}
+		noIP = false
 		url := fmt.Sprintf("http://%s%s", net.JoinHostPort(ip, strconv.Itoa(port)), path)
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 		if err != nil {
 			return err
 		}
 		resp, err := client.Do(req)
+		lastStatus, lastErr = 0, err
 		if err == nil {
 			_ = resp.Body.Close()
+			lastStatus = resp.StatusCode
 			if resp.StatusCode >= 200 && resp.StatusCode < 400 {
 				return nil
 			}
 		}
 		time.Sleep(2 * time.Second)
 	}
-	return fmt.Errorf("http health check timed out for path %q", path)
+	return fmt.Errorf("http health check timed out for path %q (%s)", path, describeHealthAttempt(lastStatus, lastErr, noIP))
+}
+
+// describeHealthAttempt summarizes the last health probe for a timeout error.
+func describeHealthAttempt(status int, err error, noIP bool) string {
+	switch {
+	case noIP:
+		return "container has no IP address"
+	case err != nil:
+		return "last probe error: " + err.Error()
+	case status != 0:
+		return fmt.Sprintf("last probe returned HTTP %d", status)
+	default:
+		return "no probe completed"
+	}
 }
 
 func containerIP(inspect container.InspectResponse) string {
@@ -229,11 +253,13 @@ func (c *Client) ContainerLogs(ctx context.Context, containerID string, tail str
 		return "", err
 	}
 	defer out.Close()
-	data, err := io.ReadAll(out)
-	if err != nil {
+	// App containers run without a TTY, so the stream is multiplexed with
+	// 8-byte frame headers; demux it into plain stdout+stderr text.
+	var buf bytes.Buffer
+	if _, err := stdcopy.StdCopy(&buf, &buf, out); err != nil {
 		return "", err
 	}
-	return string(data), nil
+	return buf.String(), nil
 }
 
 // FindLiveContainerForService returns the running container ID for a service deployment label.

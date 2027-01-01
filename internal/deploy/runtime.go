@@ -244,6 +244,7 @@ func (rt *Runtime) runAppDeployment(ctx context.Context, deploymentID string, de
 	}
 
 	if err := rt.Docker.WaitAppHealthy(ctx, containerID, appCfg.Port, appCfg.HealthPath, healthTimeout); err != nil {
+		rt.recordAppStartupLogs(ctx, dep.ServiceID, deploymentID, containerID, env)
 		_ = rt.Docker.StopAndRemove(ctx, containerID, appCfg.StopGrace)
 		return rt.fail(ctx, deploymentID, fmt.Errorf("health: %w", err))
 	}

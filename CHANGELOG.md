@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Startup failure output in deploys** — when an app fails its HTTP health check, the deploy now records the app's last 60 log lines (env values redacted, capped at 4 KB) as an error event in the panel and the journal, before the container is removed. The health timeout message also states the last probe result (HTTP status or connection error) (`internal/deploy/startup_logs.go`, `internal/docker/run.go`)
+
+### Fixed
+
+- **Container logs were multiplexed** — `ContainerLogs` returned raw Docker stream frames with binary headers; it now demultiplexes stdout and stderr into plain text, which also fixes the service logs API
+
 ## [0.7.26] - 2027-01-01
 
 _Finished: 2027-01-01_
