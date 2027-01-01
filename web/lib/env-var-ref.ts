@@ -20,6 +20,32 @@ export function envVarScopeLabel(v: {
   return "Runtime";
 }
 
+export type EnvVarScope = "runtime" | "build" | "both";
+
+export const ENV_VAR_SCOPE_OPTIONS: { value: EnvVarScope; label: string }[] = [
+  { value: "runtime", label: "Runtime" },
+  { value: "build", label: "Build" },
+  { value: "both", label: "Runtime + build" },
+];
+
+export function envVarScopeFlags(scope: EnvVarScope): {
+  at_build: boolean;
+  at_runtime: boolean;
+} {
+  return {
+    at_build: scope !== "runtime",
+    at_runtime: scope !== "build",
+  };
+}
+
+export function envVarScopeOf(v: {
+  at_build: boolean;
+  at_runtime: boolean;
+}): EnvVarScope {
+  if (v.at_build && v.at_runtime) return "both";
+  return v.at_build ? "build" : "runtime";
+}
+
 export function isBrokenEnvRef(
   value: string | undefined,
   linkedSlugs: ReadonlySet<string>,

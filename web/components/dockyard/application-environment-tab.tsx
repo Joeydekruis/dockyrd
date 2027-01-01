@@ -10,7 +10,9 @@ import { Chip } from "@/components/dockyard/ui/chip";
 import { RevealableCopyField } from "@/components/dockyard/ui/revealable-copy-field";
 import type { Service, ServiceVariable } from "@/lib/api";
 import {
-  envVarScopeLabel,
+  ENV_VAR_SCOPE_OPTIONS,
+  type EnvVarScope,
+  envVarScopeOf,
   hasPendingEnvRedeploy,
   isBrokenEnvRef,
   parseEnvVarRef,
@@ -36,6 +38,7 @@ type ApplicationEnvironmentTabProps = {
       at_runtime: boolean;
     }[],
   ) => Promise<void>;
+  onChangeScope: (key: string, scope: EnvVarScope) => Promise<void>;
   onRefresh: () => Promise<void>;
   onDeploy?: () => void;
   deployBusy?: boolean;
@@ -51,6 +54,7 @@ export function ApplicationEnvironmentTab({
   revealedSecrets,
   onToggleRevealSecrets,
   onAddVariables,
+  onChangeScope,
   onRefresh,
   onDeploy,
   deployBusy,
@@ -137,7 +141,7 @@ export function ApplicationEnvironmentTab({
           return (
             <li
               key={v.key}
-              className="border-t py-4 first:border-t-0 md:grid md:grid-cols-[minmax(120px,1fr)_80px_120px_minmax(0,2fr)_auto] md:items-center md:gap-3"
+              className="border-t py-4 first:border-t-0 md:grid md:grid-cols-[minmax(120px,1fr)_80px_160px_minmax(0,2fr)_auto] md:items-center md:gap-3"
               style={{ borderColor: "var(--border)" }}
             >
               <span
@@ -152,12 +156,20 @@ export function ApplicationEnvironmentTab({
               >
                 {v.is_secret ? "Secret" : "Plain"}
               </span>
-              <span
-                className="mt-1 text-[13px] md:mt-0"
-                style={{ color: "var(--muted-text)" }}
+              <select
+                className="field-input mt-1 w-full text-[13px] md:mt-0"
+                aria-label={`Scope for ${v.key}`}
+                value={envVarScopeOf(v)}
+                onChange={(e) =>
+                  void onChangeScope(v.key, e.target.value as EnvVarScope)
+                }
               >
-                {envVarScopeLabel(v)}
-              </span>
+                {ENV_VAR_SCOPE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
               <div className="mt-2 min-w-0 md:mt-0">
                 <RevealableCopyField
                   displayValue={v.value ?? ""}

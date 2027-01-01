@@ -6,6 +6,11 @@ import { Field } from "@/components/dockyard/ui/field";
 import { Modal } from "@/components/dockyard/ui/modal";
 import { Switch } from "@/components/dockyard/ui/switch";
 import { Tabs } from "@/components/dockyard/ui/tabs";
+import {
+  ENV_VAR_SCOPE_OPTIONS,
+  type EnvVarScope,
+  envVarScopeFlags,
+} from "@/lib/env-var-ref";
 import { parseEnvPaste } from "@/lib/parse-env";
 
 export type NewEnvVariable = {
@@ -16,9 +21,13 @@ export type NewEnvVariable = {
   at_runtime: boolean;
 };
 
+const ALL_SCOPES: EnvVarScope[] = ["runtime", "build", "both"];
+
 type AddEnvVariableModalProps = {
   open: boolean;
   existingKeys: string[];
+  /** Scopes offered in the picker; the first one is preselected. */
+  scopes?: EnvVarScope[];
   onClose: () => void;
   onAdd: (entries: NewEnvVariable[]) => void | Promise<void>;
 };
@@ -26,6 +35,7 @@ type AddEnvVariableModalProps = {
 export function AddEnvVariableModal({
   open,
   existingKeys,
+  scopes = ALL_SCOPES,
   onClose,
   onAdd,
 }: AddEnvVariableModalProps) {
@@ -33,6 +43,7 @@ export function AddEnvVariableModal({
   const [key, setKey] = useState("");
   const [value, setValue] = useState("");
   const [isSecret, setIsSecret] = useState(false);
+  const [scope, setScope] = useState<EnvVarScope>(scopes[0]);
   const [paste, setPaste] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +57,7 @@ export function AddEnvVariableModal({
     setKey("");
     setValue("");
     setIsSecret(false);
+    setScope(scopes[0]);
     setPaste("");
     setError(null);
     setMode("single");
@@ -74,8 +86,7 @@ export function AddEnvVariableModal({
           key: k,
           value,
           is_secret: isSecret,
-          at_build: true,
-          at_runtime: false,
+          ...envVarScopeFlags(scope),
         },
       ]);
       reset();
@@ -106,8 +117,7 @@ export function AddEnvVariableModal({
           key: p.key,
           value: p.value,
           is_secret: p.isSecret,
-          at_build: true,
-          at_runtime: false,
+          ...envVarScopeFlags(scope),
         })),
       );
       reset();
@@ -124,11 +134,39 @@ export function AddEnvVariableModal({
       ? parseEnvPaste(paste).filter((p) => !existing.has(p.key)).length
       : 0;
 
+  const scopeField = (
+    <label className="flex flex-col gap-1 text-sm">
+      <span
+        className="font-mono text-[11px] uppercase tracking-widest"
+        style={{ color: "var(--muted-text)" }}
+      >
+        Scope
+      </span>
+      <select
+        className="field-input w-full"
+        value={scope}
+        onChange={(e) => setScope(e.target.value as EnvVarScope)}
+      >
+        {ENV_VAR_SCOPE_OPTIONS.filter((o) => scopes.includes(o.value)).map(
+          (o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ),
+        )}
+      </select>
+    </label>
+  );
+
   return (
     <Modal
       open={open}
       title="Add variable"
-      description="Build-time variables are injected during the static site build."
+      description={
+        scopes.includes("runtime")
+          ? "Runtime variables are set on the running container. Build variables are available while the image is built."
+          : "Build-time variables are injected during the static site build."
+      }
       onClose={handleClose}
       size="lg"
       footer={
@@ -181,6 +219,7 @@ export function AddEnvVariableModal({
             onChange={(e) => setValue(e.target.value)}
             placeholder="https://api.example.com"
           />
+          {scopeField}
           <Switch
             label="Treat as secret"
             checked={isSecret}
@@ -189,6 +228,7 @@ export function AddEnvVariableModal({
         </div>
       ) : (
         <div className="mt-4 space-y-2">
+          {scopeField}
           <label className="flex flex-col gap-1 text-sm">
             <span
               className="font-mono text-[11px] uppercase tracking-widest"

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Application env variables never reached the running container** — variables added from the environment tab were hardcoded as build-only, and the runtime env builder skips build-only rows, so the app started without them (e.g. `DATABASE_URL`, `BETTER_AUTH_SECRET` missing → `/sign-in` 500 → health check timeout). The add dialog now has a Scope picker (Runtime / Build / Runtime + build, default Runtime for applications; static sites stay build-only), and each existing row's scope is editable (`web/components/dockyard/add-env-variable-modal.tsx`, `application-environment-tab.tsx`, `application-detail-page.tsx`, `web/lib/env-var-ref.ts`)
+
 ## [0.7.25] - 2027-01-01
 
 _Finished: 2027-01-01_

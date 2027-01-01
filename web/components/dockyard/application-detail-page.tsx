@@ -46,7 +46,11 @@ import {
   type ServiceVariable,
 } from "@/lib/api";
 import { hasDeploymentResourceMetrics } from "@/lib/build-resilience";
-import { hasPendingEnvRedeploy } from "@/lib/env-var-ref";
+import {
+  type EnvVarScope,
+  envVarScopeFlags,
+  hasPendingEnvRedeploy,
+} from "@/lib/env-var-ref";
 import { isUnassignedProject } from "@/lib/project-optional";
 import { applicationDetailBreadcrumbs } from "@/lib/resource-breadcrumbs";
 import {
@@ -300,6 +304,22 @@ export function ApplicationDetailPage() {
         is_secret: v.is_secret,
         at_build: v.at_build,
         at_runtime: v.at_runtime,
+      })),
+    );
+    await refresh();
+  }
+
+  async function onChangeVariableScope(key: string, scope: EnvVarScope) {
+    if (!row) return;
+    const flags = envVarScopeFlags(scope);
+    await putServiceVariables(
+      row.service.id,
+      row.variables.map((v) => ({
+        key: v.key,
+        value: v.value ?? "",
+        is_secret: v.is_secret,
+        at_build: v.key === key ? flags.at_build : v.at_build,
+        at_runtime: v.key === key ? flags.at_runtime : v.at_runtime,
       })),
     );
     await refresh();
@@ -623,6 +643,7 @@ export function ApplicationDetailPage() {
               revealedSecrets={revealedSecrets}
               onToggleRevealSecrets={() => setRevealedSecrets((v) => !v)}
               onAddVariables={onAddVariables}
+              onChangeScope={onChangeVariableScope}
               onRefresh={refresh}
               onDeploy={requestDeploy}
               deployBusy={deployBusy}

@@ -559,6 +559,7 @@ export function StaticSiteDetailPage() {
           <AddEnvVariableModal
             open={addVarOpen}
             existingKeys={row.variables.map((v) => v.key)}
+            scopes={["build"]}
             onClose={() => setAddVarOpen(false)}
             onAdd={onAddVariables}
           />
