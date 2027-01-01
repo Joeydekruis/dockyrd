@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.24] - 2027-01-01
+
+_Finished: 2027-01-01_
+
+### Added
+
+- **Application build paths** — git-sourced apps can set where the build runs: a **Root directory** field (monorepo build context, `source.rootDir`, empty is the repository root) on the create-wizard Source step, a **Dockerfile path** field (relative to the root directory, default `Dockerfile`) on the Build step for Dockerfile/Buildpacks strategies, and a **Build paths** block with update modal in application settings — applied from the next deployment (`web/components/dockyard/create-application-wizard.tsx`, `web/components/dockyard/application-settings-tab.tsx`)
+
 ## [0.7.23] - 2027-01-01
 
 _Finished: 2027-01-01_
