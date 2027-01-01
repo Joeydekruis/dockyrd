@@ -32,7 +32,13 @@ type BuilderUi = "railpack" | "dockerfile" | "buildpacks" | "nixpacks";
 
 function parseAppConfig(config: Record<string, unknown>) {
   const source = config.source as
-    | { type?: string; repo?: string; branch?: string; ref?: string }
+    | {
+        type?: string;
+        repo?: string;
+        branch?: string;
+        ref?: string;
+        rootDir?: string;
+      }
     | undefined;
   const builder = String(
     config.builder ?? "railpack",
@@ -42,7 +48,31 @@ function parseAppConfig(config: Record<string, unknown>) {
   const healthPath = String(config.healthPath ?? "/");
   const memLimitMB =
     typeof config.memLimitMB === "number" ? config.memLimitMB : 512;
-  return { source, builder, port, autoDeploy, healthPath, memLimitMB };
+  const dockerfile =
+    typeof config.dockerfile === "string" ? config.dockerfile.trim() : "";
+  return {
+    source,
+    builder,
+    port,
+    autoDeploy,
+    healthPath,
+    memLimitMB,
+    dockerfile,
+  };
+}
+
+/** "/" means the repository root, matching the static-site settings tab. */
+function formatRootDir(rootDir?: string): string {
+  const r = (rootDir ?? "").trim();
+  if (!r || r === "." || r === "/") return "/";
+  return r.startsWith("/") ? r : `/${r}`;
+}
+
+/** Empty, "." and "/" mean the repository root; leading slashes are dropped. */
+function normalizeRootDir(rootDir: string): string {
+  const r = rootDir.trim();
+  if (r === "" || r === "." || r === "/") return "";
+  return r.replace(/^\/+/, "");
 }
 
 function builderLabel(b: string): string {
@@ -77,6 +107,7 @@ export function ApplicationSettingsTab({
   const { showSnackbar } = useSnackbar();
   const cfg = parseAppConfig(service.config);
   const [editBuilder, setEditBuilder] = useState(false);
+  const [editPaths, setEditPaths] = useState(false);
   const [editHealth, setEditHealth] = useState(false);
   const [editResources, setEditResources] = useState(false);
   const [deployTokenOpen, setDeployTokenOpen] = useState(false);
@@ -90,6 +121,10 @@ export function ApplicationSettingsTab({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [draftBuilder, setDraftBuilder] = useState(cfg.builder);
+  const [draftRootDir, setDraftRootDir] = useState(cfg.source?.rootDir ?? "");
+  const [draftDockerfile, setDraftDockerfile] = useState(
+    cfg.dockerfile || "Dockerfile",
+  );
   const [draftHealth, setDraftHealth] = useState(cfg.healthPath);
   const [draftPort, setDraftPort] = useState(String(cfg.port));
   const [draftMem, setDraftMem] = useState(String(cfg.memLimitMB));
@@ -210,6 +245,40 @@ export function ApplicationSettingsTab({
               },
             ]}
           />
+          {gitSourced ? (
+            <SettingsDetailBlock
+              title="Build paths"
+              description="Where the build runs inside the repository."
+              actionLabel="Update paths"
+              onAction={() => {
+                setDraftRootDir(cfg.source?.rootDir ?? "");
+                setDraftDockerfile(cfg.dockerfile || "Dockerfile");
+                setEditPaths(true);
+              }}
+              rows={[
+                {
+                  label: "Root directory",
+                  value: (
+                    <span className="font-mono text-[13px]">
+                      {formatRootDir(cfg.source?.rootDir)}
+                    </span>
+                  ),
+                },
+                ...(cfg.builder === "dockerfile" || cfg.builder === "buildpacks"
+                  ? [
+                      {
+                        label: "Dockerfile path",
+                        value: (
+                          <span className="font-mono text-[13px]">
+                            {cfg.dockerfile || "Dockerfile"}
+                          </span>
+                        ),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          ) : null}
           <SettingsDetailBlock
             title="Source"
             description="Repository or image used for deployments."
@@ -418,6 +487,61 @@ export function ApplicationSettingsTab({
               : "Nixpacks is mapped to Railpack for builds."}
           </p>
         )}
+      </Modal>
+
+      <Modal
+        open={editPaths}
+        title="Build paths"
+        description="Applied from the next deployment onwards."
+        onClose={() => setEditPaths(false)}
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setEditPaths(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              loading={busy}
+              onClick={() => {
+                const rootDir = normalizeRootDir(draftRootDir);
+                const dockerfile = draftDockerfile.trim() || "Dockerfile";
+                const prevSource = (service.config?.source ?? {}) as Record<
+                  string,
+                  unknown
+                >;
+                void saveConfig(
+                  { source: { ...prevSource, rootDir }, dockerfile },
+                  "Build paths saved.",
+                ).then((ok) => {
+                  if (ok) setEditPaths(false);
+                });
+              }}
+            >
+              Save
+            </Button>
+          </>
+        }
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label="Root directory"
+            value={draftRootDir}
+            onChange={(e) => setDraftRootDir(e.target.value)}
+            placeholder="apps/web"
+            hint="Only change this for a monorepo. Empty is the repository root."
+          />
+          <Field
+            label="Dockerfile path"
+            value={draftDockerfile}
+            onChange={(e) => setDraftDockerfile(e.target.value)}
+            placeholder="Dockerfile"
+            hint="Relative to the root directory. Applies to Dockerfile builds."
+          />
+        </div>
       </Modal>
 
       <Modal

@@ -52,10 +52,12 @@ type Draft = {
   sourceKind: SourceKind;
   repo: string;
   branch: string;
+  rootDir: string;
   imageRef: string;
   appName: string;
   projectId: string;
   builder: BuilderChoice;
+  dockerfilePath: string;
   port: string;
   memPreset: string;
   envVars: EnvRow[];
@@ -70,6 +72,13 @@ function slugifyName(name: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 48);
+}
+
+/** Empty, "." and "/" mean the repository root; leading slashes are dropped. */
+function normalizeRootDir(rootDir: string): string {
+  const r = rootDir.trim();
+  if (r === "" || r === "." || r === "/") return "";
+  return r.replace(/^\/+/, "");
 }
 
 function newEnvRow(): EnvRow {
@@ -110,10 +119,12 @@ export function CreateApplicationWizard({
     sourceKind: "github",
     repo: "",
     branch: "main",
+    rootDir: "",
     imageRef: "nginx:alpine",
     appName: "",
     projectId: "",
     builder: "railpack",
+    dockerfilePath: "",
     port: "3000",
     memPreset: "512",
     envVars: [],
@@ -208,12 +219,15 @@ export function CreateApplicationWizard({
     setError(null);
     const port = Number.parseInt(draft.port, 10) || 3000;
     const memLimitMB = Number.parseInt(draft.memPreset, 10) || 512;
+    const rootDir = normalizeRootDir(draft.rootDir);
+    const dockerfile = draft.dockerfilePath.trim();
     const source =
       draft.sourceKind === "github"
         ? {
             type: "github",
             repo: draft.repo.trim(),
             branch: draft.branch.trim() || "main",
+            ...(rootDir ? { rootDir } : {}),
           }
         : { type: "image", ref: draft.imageRef.trim() };
 
@@ -225,6 +239,7 @@ export function CreateApplicationWizard({
         config: {
           source,
           builder: draft.builder,
+          ...(dockerfile ? { dockerfile } : {}),
           port,
           memLimitMB,
           autoDeploy: false,
@@ -362,32 +377,43 @@ function StepSource({
       </div>
       {draft.sourceKind === "github" ? (
         github?.linked ? (
-          <div className="grid gap-4 md:grid-cols-2">
-            <SearchSelectField
-              label="Repository"
-              value={draft.repo}
-              onChange={(v) => {
-                const match = repos.find((r) => r.full_name === v);
-                onChange({
-                  repo: v,
-                  branch: match?.default_branch || draft.branch,
-                });
-              }}
-              options={repos.map((r) => ({
-                value: r.full_name,
-                label: r.full_name,
-              }))}
-            />
-            <GitHubBranchSelectField
-              repo={draft.repo}
-              value={draft.branch}
-              preferredBranch={
-                repos.find((r) => r.full_name === draft.repo)?.default_branch
-              }
-              onChange={(branch) => onChange({ branch })}
-              hint="Deploys run on pushes to this branch."
-            />
-          </div>
+          <>
+            <div className="grid gap-4 md:grid-cols-2">
+              <SearchSelectField
+                label="Repository"
+                value={draft.repo}
+                onChange={(v) => {
+                  const match = repos.find((r) => r.full_name === v);
+                  onChange({
+                    repo: v,
+                    branch: match?.default_branch || draft.branch,
+                  });
+                }}
+                options={repos.map((r) => ({
+                  value: r.full_name,
+                  label: r.full_name,
+                }))}
+              />
+              <GitHubBranchSelectField
+                repo={draft.repo}
+                value={draft.branch}
+                preferredBranch={
+                  repos.find((r) => r.full_name === draft.repo)?.default_branch
+                }
+                onChange={(branch) => onChange({ branch })}
+                hint="Deploys run on pushes to this branch."
+              />
+            </div>
+            <div className="mt-4">
+              <Field
+                label="Root directory"
+                value={draft.rootDir}
+                onChange={(e) => onChange({ rootDir: e.target.value })}
+                placeholder="apps/web"
+                hint="Only change this for a monorepo. Empty is the repository root."
+              />
+            </div>
+          </>
         ) : (
           <p className="text-sm">
             <Link
@@ -545,6 +571,17 @@ function StepBuild({
           </li>
         ))}
       </ul>
+      {draft.builder === "dockerfile" || draft.builder === "buildpacks" ? (
+        <div className="mt-6">
+          <Field
+            label="Dockerfile path"
+            value={draft.dockerfilePath}
+            onChange={(e) => onChange({ dockerfilePath: e.target.value })}
+            placeholder="Dockerfile"
+            hint="Relative to the root directory. Default: Dockerfile"
+          />
+        </div>
+      ) : null}
     </>
   );
 }
