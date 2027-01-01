@@ -325,6 +325,54 @@ export function ApplicationDetailPage() {
     await refresh();
   }
 
+  async function onUpdateVariable(entry: {
+    key: string;
+    value: string;
+    is_secret: boolean;
+    at_build: boolean;
+    at_runtime: boolean;
+  }) {
+    if (!row) return;
+    await putServiceVariables(
+      row.service.id,
+      row.variables.map((v) =>
+        v.key === entry.key
+          ? {
+              key: v.key,
+              value: entry.value,
+              is_secret: entry.is_secret,
+              at_build: entry.at_build,
+              at_runtime: entry.at_runtime,
+            }
+          : {
+              key: v.key,
+              value: v.value ?? "",
+              is_secret: v.is_secret,
+              at_build: v.at_build,
+              at_runtime: v.at_runtime,
+            },
+      ),
+    );
+    await refresh();
+  }
+
+  async function onDeleteVariable(key: string) {
+    if (!row) return;
+    await putServiceVariables(
+      row.service.id,
+      row.variables
+        .filter((v) => v.key !== key)
+        .map((v) => ({
+          key: v.key,
+          value: v.value ?? "",
+          is_secret: v.is_secret,
+          at_build: v.at_build,
+          at_runtime: v.at_runtime,
+        })),
+    );
+    await refresh();
+  }
+
   const title = row?.service.name ?? "Application";
   const breadcrumbItems = useMemo(
     () =>
@@ -644,6 +692,8 @@ export function ApplicationDetailPage() {
               onToggleRevealSecrets={() => setRevealedSecrets((v) => !v)}
               onAddVariables={onAddVariables}
               onChangeScope={onChangeVariableScope}
+              onUpdateVariable={onUpdateVariable}
+              onDeleteVariable={onDeleteVariable}
               onRefresh={refresh}
               onDeploy={requestDeploy}
               deployBusy={deployBusy}

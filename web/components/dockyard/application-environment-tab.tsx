@@ -3,10 +3,18 @@
 import { Eye, EyeOff, Link2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { AddConnectionModal } from "@/components/dockyard/add-connection-modal";
-import { AddEnvVariableModal } from "@/components/dockyard/add-env-variable-modal";
+import {
+  AddEnvVariableModal,
+  type NewEnvVariable,
+} from "@/components/dockyard/add-env-variable-modal";
+import {
+  type EditableEnvVariable,
+  EditEnvVariableModal,
+} from "@/components/dockyard/edit-env-variable-modal";
 import { PendingEnvRedeployBanner } from "@/components/dockyard/pending-env-redeploy-banner";
 import { Button } from "@/components/dockyard/ui/button";
 import { Chip } from "@/components/dockyard/ui/chip";
+import { ConfirmDialog } from "@/components/dockyard/ui/confirm-dialog";
 import { RevealableCopyField } from "@/components/dockyard/ui/revealable-copy-field";
 import type { Service, ServiceVariable } from "@/lib/api";
 import {
@@ -39,6 +47,8 @@ type ApplicationEnvironmentTabProps = {
     }[],
   ) => Promise<void>;
   onChangeScope: (key: string, scope: EnvVarScope) => Promise<void>;
+  onUpdateVariable: (entry: NewEnvVariable) => Promise<void>;
+  onDeleteVariable: (key: string) => Promise<void>;
   onRefresh: () => Promise<void>;
   onDeploy?: () => void;
   deployBusy?: boolean;
@@ -55,6 +65,8 @@ export function ApplicationEnvironmentTab({
   onToggleRevealSecrets,
   onAddVariables,
   onChangeScope,
+  onUpdateVariable,
+  onDeleteVariable,
   onRefresh,
   onDeploy,
   deployBusy,
@@ -64,6 +76,25 @@ export function ApplicationEnvironmentTab({
   const [addVarOpen, setAddVarOpen] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
   const [rowReveal, setRowReveal] = useState<Record<string, boolean>>({});
+  const [editing, setEditing] = useState<EditableEnvVariable | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [rowError, setRowError] = useState<string | null>(null);
+
+  async function confirmDelete() {
+    if (!deleting) return;
+    setDeleteBusy(true);
+    setRowError(null);
+    try {
+      await onDeleteVariable(deleting);
+      setDeleting(null);
+    } catch (e) {
+      setRowError(e instanceof Error ? e.message : "Could not delete variable");
+      setDeleting(null);
+    } finally {
+      setDeleteBusy(false);
+    }
+  }
 
   const showBanner = useMemo(
     () =>
@@ -209,6 +240,34 @@ export function ApplicationEnvironmentTab({
                     Connect
                   </Button>
                 ) : null}
+                {v.link_id ? null : (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      aria-label={`Edit ${v.key}`}
+                      onClick={() =>
+                        setEditing({
+                          key: v.key,
+                          value: v.value ?? "",
+                          is_secret: v.is_secret,
+                          at_build: v.at_build,
+                          at_runtime: v.at_runtime,
+                        })
+                      }
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      aria-label={`Delete ${v.key}`}
+                      onClick={() => setDeleting(v.key)}
+                    >
+                      Delete
+                    </Button>
+                  </>
+                )}
               </div>
             </li>
           );
@@ -224,11 +283,33 @@ export function ApplicationEnvironmentTab({
         </p>
       ) : null}
 
+      {rowError ? (
+        <p className="mt-3 text-sm text-red-600" role="alert">
+          {rowError}
+        </p>
+      ) : null}
+
       <AddEnvVariableModal
         open={addVarOpen}
         existingKeys={variables.map((v) => v.key)}
         onClose={() => setAddVarOpen(false)}
         onAdd={onAddVariables}
+      />
+
+      <EditEnvVariableModal
+        variable={editing}
+        onClose={() => setEditing(null)}
+        onSave={onUpdateVariable}
+      />
+
+      <ConfirmDialog
+        open={deleting !== null}
+        title={deleting ? `Delete ${deleting}?` : "Delete variable?"}
+        description="The variable is removed on the next deployment."
+        confirmLabel={deleteBusy ? "Deleting…" : "Delete"}
+        destructive
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setDeleting(null)}
       />
 
       <AddConnectionModal

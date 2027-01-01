@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.28] - 2027-01-01
+
+_Finished: 2027-01-01_
+
+### Added
+
+- **Edit and delete environment variables** — each application variable row now has Edit (value, secret flag, scope; key is fixed) and Delete (with confirmation). Variables that come from a service link are managed by that link and show no Edit/Delete (`web/components/dockyard/edit-env-variable-modal.tsx`, `application-environment-tab.tsx`, `application-detail-page.tsx`)
+
 ## [0.7.27] - 2027-01-01
 
 _Finished: 2027-01-01_
