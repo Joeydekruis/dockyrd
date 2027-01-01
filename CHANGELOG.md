@@ -14,6 +14,10 @@ _Finished: 2027-01-01_
 
 - **Application build paths** — git-sourced apps can set where the build runs: a **Root directory** field (monorepo build context, `source.rootDir`, empty is the repository root) on the create-wizard Source step, a **Dockerfile path** field (relative to the root directory, default `Dockerfile`) on the Build step for Dockerfile/Buildpacks strategies, and a **Build paths** block with update modal in application settings — applied from the next deployment (`web/components/dockyard/create-application-wizard.tsx`, `web/components/dockyard/application-settings-tab.tsx`)
 
+### Fixed
+
+- **WAF events retention test** — `TestInsertAndPurge` kept the fixture's frozen `2026-11-25` timestamp, so the "fresh" hit aged past the 7-day purge window and the test failed from 2027-01-01; the retained row now uses test time (`internal/security/events/parse_test.go`)
+
 ## [0.7.23] - 2027-01-01
 
 _Finished: 2027-01-01_

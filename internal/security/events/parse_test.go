@@ -83,6 +83,9 @@ func TestInsertAndPurge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The fixture timestamp is frozen in the past; pin the fresh row to test
+	// time so only the 10-day-old row falls outside the retention window.
+	hit.TS = now
 	ins := Inserter{Q: q}
 	row, err := ins.InsertWAFHit(ctx, hit)
 	if err != nil {
