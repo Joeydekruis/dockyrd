@@ -271,8 +271,7 @@ export function ServiceSecurityTab({ serviceId, kind }: Props) {
                 default to detect — Block is an explicit opt-in.
               </p>
               {wafMode === "block" ||
-              (wafMode === "inherit" &&
-                data.effective.waf_mode === "block") ? (
+              (wafMode === "inherit" && data.effective.waf_mode === "block") ? (
                 <p
                   className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm"
                   role="status"

@@ -4,15 +4,15 @@ import type { EChartsOption } from "echarts";
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import {
-  DiskUsageDetailModal,
-  type DiskDrillTarget,
-} from "@/components/dockyard/analytics/disk-usage-detail-modal";
-import {
   areaLineOption,
   dualAreaOption,
   horizontalStackOption,
   sparklineOption,
 } from "@/components/dockyard/analytics/chart-options";
+import {
+  type DiskDrillTarget,
+  DiskUsageDetailModal,
+} from "@/components/dockyard/analytics/disk-usage-detail-modal";
 import {
   AnalyticsChartCard,
   type AnalyticsTabId,
@@ -500,7 +500,9 @@ function DiskUsageTables({ diskUsage }: { diskUsage: DiskUsageReport | null }) {
           className="rounded-[20px] border p-5 text-sm"
           style={{ borderColor: "var(--border)", background: "var(--surface)" }}
         >
-          <h3 className="font-semibold">Where the &ldquo;Used&rdquo; number comes from</h3>
+          <h3 className="font-semibold">
+            Where the &ldquo;Used&rdquo; number comes from
+          </h3>
           <p className="mt-2" style={{ color: "var(--muted-text)" }}>
             The headline disk chart measures the whole filesystem backing{" "}
             <span className="font-mono text-xs">{diskUsage.data_dir}</span>, not

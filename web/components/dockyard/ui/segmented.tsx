@@ -25,11 +25,7 @@ export function Segmented({
   "aria-label": ariaLabel,
 }: SegmentedProps) {
   return (
-    <fieldset
-      className="m-0 border-0 p-0"
-      disabled={disabled}
-      name={name}
-    >
+    <fieldset className="m-0 border-0 p-0" disabled={disabled} name={name}>
       {legend ? (
         <legend
           className="mb-2 block font-mono text-[11px] uppercase tracking-widest"
@@ -47,6 +43,7 @@ export function Segmented({
         {options.map((opt) => {
           const active = opt.value === value;
           return (
+            // biome-ignore lint/a11y/useSemanticElements: pill control keeps button semantics within the radiogroup
             <button
               key={opt.value}
               type="button"

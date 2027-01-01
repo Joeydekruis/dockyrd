@@ -5,9 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Modal } from "@/components/dockyard/ui/modal";
 import { formatBytes } from "@/lib/analytics-stats";
 import {
-  getServerDiskUsageDetail,
   type DiskUsageDetail,
   type DiskUsageDetailEntry,
+  getServerDiskUsageDetail,
 } from "@/lib/api";
 
 export type DiskDrillTarget =
@@ -99,7 +99,7 @@ export function DiskUsageDetailModal({ open, target, onClose }: Props) {
         >
           {stack.map((crumb, i) => (
             <span
-              key={`${crumb.scope}-${"path" in crumb ? crumb.path : crumb.serviceId}-${i}`}
+              key={`${crumb.scope}-${"path" in crumb ? crumb.path : crumb.serviceId}`}
               className="inline-flex items-center gap-1"
             >
               {i > 0 ? <ChevronRight className="size-3" /> : null}
@@ -124,9 +124,7 @@ export function DiskUsageDetailModal({ open, target, onClose }: Props) {
           Scanning…
         </p>
       ) : null}
-      {error ? (
-        <p className="text-sm text-[var(--danger)]">{error}</p>
-      ) : null}
+      {error ? <p className="text-sm text-[var(--danger)]">{error}</p> : null}
 
       {detail && !loading ? (
         <>

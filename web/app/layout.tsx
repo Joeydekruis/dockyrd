@@ -2,8 +2,7 @@ import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata } from "next";
 import "@/styles/globals.css";
-import { Tencil } from 'tencil/react';
-
+import { Tencil } from "tencil/react";
 
 export const metadata: Metadata = {
   title: "Dockyrd",
