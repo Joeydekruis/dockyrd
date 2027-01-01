@@ -104,6 +104,14 @@ func mergeTLSServer(base map[string]any, trusted TrustedProxyConfig) map[string]
 	}
 	// HTTP/3 needs UDP 443; many cloud firewalls (Hetzner) only open TCP — Chrome then shows ERR_QUIC_PROTOCOL_ERROR.
 	base["protocols"] = []string{"h1", "h2"}
+	// Caddy reads disable_redirects from the HTTPS (domain-owning) server when creating
+	// automatic HTTP->HTTPS redirects (modules/caddyhttp/autohttps.go: "if srv.AutoHTTPS.DisableRedir
+	// { continue }"). Without it here, Caddy appends a catch-all 308 route to the :80 server that
+	// also redirects /.well-known/acme-challenge/* — HTTP-01 then fails for every NEW hostname
+	// (ERR_SSL_PROTOCOL_ERROR) while previously-issued certificates keep renewing unnoticed.
+	base["automatic_https"] = map[string]any{
+		"disable_redirects": true,
+	}
 	applyTrustedProxies(base, trusted)
 	return base
 }

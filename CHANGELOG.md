@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Doctor — Edge ACME / TLS health** — new `edge.acme` check probes the live edge: HTTP-01 on `:80` must answer without an HTTPS redirect, and `:443` must hold a certificate for the panel host, wildcard probe host, and every running domain. Catches the "new apps get `ERR_SSL_PROTOCOL_ERROR` while existing domains keep working" state in the panel before a browser does; FAIL names the blocked hosts and points at Repair edge + update (`internal/securitychecks/checks.go`)
+- **ACME-safe render guard** — regression test pins `dy_http` to `:80` and `dy_https` to `:443`, each with `automatic_https.disable_redirects`, so the HTTP-01 fixes cannot regress silently (`internal/proxy/render_acme_test.go`)
+
+### Fixed
+
+- **ACME HTTP-01 blocked by Caddy catch-all redirect** — the renderer set `automatic_https.disable_redirects` only on `dy_http`, but Caddy reads that flag from the **HTTPS (domain-owning) server** when creating automatic HTTP→HTTPS redirects (`modules/caddyhttp/autohttps.go`); when only the HTTP server carries it, Caddy still appends a catch-all 308 route to `:80` that redirects every host — including `/.well-known/acme-challenge/*` — to HTTPS. New hostnames could then never issue certificates (`ERR_SSL_PROTOCOL_ERROR`) while previously-issued certs kept renewing, hiding the breakage. The flag is now set on `dy_https` too (`internal/proxy/baseline.go`)
+- **Edge repair recreate loop** — `PlainHTTPOn443` classified Go's plaintext-400 answer from a healthy TLS listener ("Client sent an HTTP request to an HTTPS server.", starts with `HTTP/`) as plain HTTP, so `SyncEdgeFromDB` recreated dy-proxy on every repair tick (~9-minute loop, edge down during each recreate window). The probe now excludes that fingerprint (`internal/proxy/health.go`)
+
+### Changed
+
+- **Edge repair escalation** — when the ACME challenge path is still redirected after a dy-proxy restart, the repair loop logs that the running build may predate the edge fix (update dockyrd) instead of silently retrying every 3 minutes (`internal/proxy/edge.go`)
+
 ## [0.7.24] - 2027-01-01
 
 _Finished: 2027-01-01_

@@ -12,7 +12,7 @@ import (
 	"github.com/Joeydekruis/dockyrd/internal/setup"
 )
 
-func TestRunAllIncludesEightChecks(t *testing.T) {
+func TestRunAllIncludesBaselineChecks(t *testing.T) {
 	dir := t.TempDir()
 	cfg := config.Config{DataDir: filepath.Join(dir, "data"), ConfigDir: filepath.Join(dir, "etc")}
 	if _, err := setup.Init(cfg); err != nil {
@@ -27,8 +27,8 @@ func TestRunAllIncludesEightChecks(t *testing.T) {
 	rep := RunAll(context.Background(), Deps{
 		Cfg: cfg, Q: q, Env: hostops.NewHostEnv(cfg), Now: func() time.Time { return time.Unix(1_700_000_000, 0) },
 	})
-	if len(rep.Checks) != 8 {
-		t.Fatalf("checks=%d want 8", len(rep.Checks))
+	if len(rep.Checks) != 9 {
+		t.Fatalf("checks=%d want 9", len(rep.Checks))
 	}
 	seen := map[string]bool{}
 	for _, c := range rep.Checks {
@@ -39,7 +39,7 @@ func TestRunAllIncludesEightChecks(t *testing.T) {
 	}
 	for _, id := range []string{
 		"firewall.active", "docker.published_ports", "ssh.password_auth", "updates.unattended",
-		"reboot.pending", "panel.2fa", "panel.https", "proxy.defaults",
+		"reboot.pending", "panel.2fa", "panel.https", "proxy.defaults", "edge.acme",
 	} {
 		if !seen[id] {
 			t.Fatalf("missing %s", id)

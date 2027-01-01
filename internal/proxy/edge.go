@@ -80,7 +80,12 @@ func TryAutoRepair(ctx context.Context, cfg config.Config, q *sqlc.Queries, dock
 		if log != nil {
 			log.Info("edge repair: ACME blocked — restarting dy-proxy and syncing routes")
 		}
-		return ReloadEdge(ctx, cfg, q, dock, true, log)
+		err := ReloadEdge(ctx, cfg, q, dock, true, log)
+		if err == nil && edgeNeedsContainerRestart(hosts) && log != nil {
+			log.Warn("edge repair: ACME challenge still redirected to HTTPS after restart — "+
+				"the running build may predate the disable_redirects edge fix (update dockyrd) or port 80 is intercepted upstream")
+		}
+		return err
 	}
 	if log != nil {
 		log.Info("edge repair: sync caddy routes")

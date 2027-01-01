@@ -13,6 +13,7 @@ import (
 	"github.com/Joeydekruis/dockyrd/internal/hostops"
 	"github.com/Joeydekruis/dockyrd/internal/instance"
 	"github.com/Joeydekruis/dockyrd/internal/proxy"
+	"github.com/Joeydekruis/dockyrd/internal/watch"
 )
 
 // Deps bundles detection dependencies.
@@ -31,10 +32,10 @@ func (d Deps) now() time.Time {
 	return time.Now()
 }
 
-// RunAll executes the eight baseline checks.
+// RunAll executes the baseline checks.
 func RunAll(ctx context.Context, deps Deps) Report {
 	ts := deps.now().Unix()
-	out := make([]Result, 0, 8)
+	out := make([]Result, 0, 9)
 	out = append(out, checkFirewallActive(ctx, deps, ts))
 	out = append(out, checkDockerPublishedPorts(ctx, deps, ts))
 	out = append(out, checkSSHPasswordAuth(ctx, deps, ts))
@@ -43,6 +44,7 @@ func RunAll(ctx context.Context, deps Deps) Report {
 	out = append(out, checkPanel2FA(ctx, deps, ts))
 	out = append(out, checkPanelHTTPS(ctx, deps, ts))
 	out = append(out, checkProxyDefaults(deps, ts))
+	out = append(out, checkEdgeACME(ctx, deps, ts))
 	return Report{RanAt: ts, Checks: out}
 }
 
@@ -249,4 +251,62 @@ func checkProxyDefaults(deps Deps, ts int64) Result {
 	r.Status, r.Detail = StatusOK, "Renderer includes encode, headers, and timeouts"
 	r.Fix = FixNone
 	return r
+}
+
+// checkEdgeACME probes the live edge so the "new apps get ERR_SSL_PROTOCOL_ERROR
+// while existing domains keep working" failure is visible in the panel before a
+// browser hits it. HTTP-01 on :80 must answer without redirecting to HTTPS, and
+// :443 must serve a certificate for every active hostname.
+func checkEdgeACME(ctx context.Context, deps Deps, ts int64) Result {
+	r := Result{
+		ID: "edge.acme", Title: "Edge ACME / TLS health", Severity: "high",
+		Fix: FixLink, FixHref: "/settings/server/general", LastRunAt: ts,
+	}
+	if deps.Docker == nil || deps.Q == nil {
+		r.Status, r.Detail = StatusWarn, "Docker not connected"
+		return r
+	}
+	if running, reason := deps.Docker.ProxyRunning(ctx); !running {
+		r.Status, r.Detail = StatusWarn, "dy-proxy not running (" + reason + ") — edge health not probed"
+		return r
+	}
+	hosts := watch.EdgeProbeHostnames(ctx, deps.Cfg, deps.Q)
+	if len(hosts) == 0 {
+		r.Status, r.Detail = StatusWarn, "No hostnames to probe yet"
+		return r
+	}
+	var blocked, missing []string
+	for _, h := range hosts {
+		if proxy.ACMEChallengeBlocked(h) {
+			blocked = append(blocked, h)
+		}
+		if !proxy.TLSHealthy(h) {
+			missing = append(missing, h)
+		}
+	}
+	switch {
+	case len(blocked) > 0:
+		r.Status = StatusFail
+		r.Detail = "ACME HTTP-01 redirected to HTTPS for " + strings.Join(blocked, ", ") +
+			" — new certificates cannot issue (browsers get ERR_SSL_PROTOCOL_ERROR). " +
+			"Use Repair edge; if it persists, update dockyrd (edge split fix shipped in 0.7.11)."
+		r.Extra = hostsExtra(blocked)
+	case len(missing) > 0:
+		r.Status = StatusWarn
+		r.Detail = "No certificate served yet for " + strings.Join(missing, ", ") +
+			" (issuing, blocked, or stale route)"
+		r.Extra = hostsExtra(missing)
+	default:
+		r.Status, r.Detail = StatusOK, "ACME and TLS healthy for all probed hostnames"
+		r.Fix = FixNone
+	}
+	return r
+}
+
+func hostsExtra(hosts []string) []map[string]string {
+	out := make([]map[string]string, 0, len(hosts))
+	for _, h := range hosts {
+		out = append(out, map[string]string{"host": h})
+	}
+	return out
 }

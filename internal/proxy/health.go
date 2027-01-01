@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"crypto/tls"
 	"crypto/x509"
-	"io"
 	"net"
 	"net/http"
 	"strings"
@@ -65,7 +64,28 @@ func TLSHealthy(hostname string) bool {
 	return certMatchesHostname(hostname, state.PeerCertificates[0])
 }
 
+// plainHTTPFingerprint is Go's plaintext answer when an HTTP request hits a TLS
+// listener. Seeing it on :443 means the port speaks TLS — NOT plain HTTP.
+var plainHTTPFingerprint = []byte("Client sent an HTTP request to an HTTPS server")
+
+// classifyPlainHTTP443 reports whether bytes read from :443 after a plaintext
+// probe mean the port serves cleartext HTTP.
+func classifyPlainHTTP443(buf []byte) bool {
+	if len(buf) == 0 {
+		return false
+	}
+	if bytes.Contains(buf, plainHTTPFingerprint) {
+		// A healthy TLS listener answering our plaintext GET.
+		return false
+	}
+	return bytes.HasPrefix(buf, []byte("HTTP/"))
+}
+
 // PlainHTTPOn443 reports whether something on :443 responds like cleartext HTTP (broken edge bootstrap).
+// Go's net/http answers a plaintext request to a TLS listener with a plaintext
+// 400 ("Client sent an HTTP request to an HTTPS server.") that starts with
+// "HTTP/" — without the fingerprint exclusion below, every healthy edge looked
+// broken and SyncEdgeFromDB recreated dy-proxy every repair tick.
 func PlainHTTPOn443() bool {
 	conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", "443"), 3*time.Second)
 	if err != nil {
@@ -76,12 +96,18 @@ func PlainHTTPOn443() bool {
 	if _, err := conn.Write([]byte("GET / HTTP/1.0\r\nHost: probe.local\r\n\r\n")); err != nil {
 		return false
 	}
-	buf := make([]byte, 8)
-	n, err := io.ReadAtLeast(conn, buf, 5)
-	if err != nil || n < 5 {
-		return false
+	var buf []byte
+	tmp := make([]byte, 512)
+	for len(buf) < 2048 {
+		n, readErr := conn.Read(tmp)
+		if n > 0 {
+			buf = append(buf, tmp[:n]...)
+		}
+		if readErr != nil {
+			break
+		}
 	}
-	return bytes.HasPrefix(buf[:n], []byte("HTTP/"))
+	return classifyPlainHTTP443(buf)
 }
 
 func certMatchesHostname(hostname string, leaf *x509.Certificate) bool {
