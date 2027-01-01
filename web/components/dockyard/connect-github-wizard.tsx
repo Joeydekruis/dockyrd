@@ -137,9 +137,14 @@ export function ConnectGitHubWizard({
     setBusy(true);
     setError(null);
     try {
+      const trimmed = draft.instanceUrl.trim();
+      const publicUrl =
+        trimmed && !/^https?:\/\//i.test(trimmed)
+          ? `https://${trimmed}`
+          : trimmed;
       const launch = await startGitHubAppLink({
         app_name: draft.appName.trim(),
-        public_url: draft.instanceUrl.trim(),
+        public_url: publicUrl,
       });
       postGitHubManifestLaunch(launch);
     } catch (e) {

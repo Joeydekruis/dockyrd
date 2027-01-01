@@ -37,6 +37,21 @@ func TestBuildManifestLaunch(t *testing.T) {
 	}
 }
 
+func TestBuildManifestLaunchRejectsInvalidBaseURL(t *testing.T) {
+	cases := map[string]string{
+		"missing scheme": "deploy.example.com",
+		"ftp scheme":     "ftp://deploy.example.com",
+		"missing host":   "https://",
+	}
+	for name, base := range cases {
+		t.Run(name, func(t *testing.T) {
+			if _, err := BuildManifestLaunch(ManifestParams{PublicBaseURL: base}, "s"); err == nil {
+				t.Fatalf("expected error for %q", base)
+			}
+		})
+	}
+}
+
 func TestBuildManifestLaunchOrganization(t *testing.T) {
 	launch, err := BuildManifestLaunch(ManifestParams{
 		PublicBaseURL: "https://deploy.example.com",

@@ -37,6 +37,9 @@ func BuildManifestLaunch(p ManifestParams, state string) (ManifestLaunch, error)
 	if base == "" {
 		return ManifestLaunch{}, fmt.Errorf("public base URL required for GitHub manifest")
 	}
+	if err := validateAbsoluteHTTPURL(base); err != nil {
+		return ManifestLaunch{}, fmt.Errorf("public URL must be an absolute http(s) URL such as https://deploy.example.com: %w", err)
+	}
 	if p.RedirectURL == "" {
 		p.RedirectURL = base + "/api/v1/github/app/callback"
 	}
@@ -82,6 +85,22 @@ func BuildManifestLaunch(p ManifestParams, state string) (ManifestLaunch, error)
 		State:    state,
 		Manifest: string(raw),
 	}, nil
+}
+
+// validateAbsoluteHTTPURL rejects base URLs GitHub would refuse as redirect_url
+// (missing scheme, non-http scheme, or no host).
+func validateAbsoluteHTTPURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return err
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return fmt.Errorf("scheme must be http or https, got %q", raw)
+	}
+	if u.Host == "" {
+		return fmt.Errorf("missing host in %q", raw)
+	}
+	return nil
 }
 
 // CreateManifestURL is deprecated: GitHub ignores manifest on GET. Use BuildManifestLaunch + POST form.

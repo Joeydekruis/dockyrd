@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.23] - 2027-01-01
+
+_Finished: 2027-01-01_
+
+### Fixed
+
+- **Connect GitHub — "Create on GitHub"** — the Instance URL is normalized to `https://` when the scheme is missing, and the API rejects non-absolute or non-http(s) public URLs with a clear message instead of sending an invalid `redirect_url` to GitHub (`Error redirect_url must be a valid URL`) (`internal/github/manifest.go`, `web/components/dockyard/connect-github-wizard.tsx`)
+
 ## [0.7.22] - 2026-11-25
 
 _Finished: 2026-11-25_
